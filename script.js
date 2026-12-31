@@ -12,7 +12,7 @@
 
   const $ = (sel, ctx = document) => ctx.querySelector(sel);
   const $$ = (sel, ctx = document) => [...ctx.querySelectorAll(sel)];
-  const ASSET_VERSION = '20260915-1';
+  const ASSET_VERSION = '20261231-2';
   const GALLERY_AUTOPLAY_HOLD_MS = 3000;
   const GALLERY_TRANSITION_MS = 1000;
 
@@ -426,7 +426,7 @@
   function initHero() {
     $('#hero').classList.add('opening-horizontal');
 
-    $('#heroPhoto').src = 'images/hero/1.jpg';
+    $('#heroPhoto').src = `images/hero/1.jpg?v=${ASSET_VERSION}`;
     $('#heroNames').textContent = `${CONFIG.groom.name}  ·  ${CONFIG.bride.name}`;
     $('#heroDate').textContent = formatDate(CONFIG.wedding.date, CONFIG.wedding.time);
     $('#heroVenue').textContent = CONFIG.wedding.venue;

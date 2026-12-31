@@ -12,7 +12,8 @@
  *   images/location/1.jpg  - 약도/지도 이미지 (1장)
  *   images/og/1.jpg        - 카카오톡 공유 썸네일 (1장)
  *
- * 사진 원본: Wedding\모청\모청 사진 (opening → 메인 사진, 1~29 → 갤러리 순서)
+ * 사진 원본: Wedding\웨딩사진 알리아 수정(1231) (메인 사진은 03.jpg)
+ *            그중에 없는 갤러리 9, 11, 18, 19, 23, 25, 26, 27, 28, 36, 37번은 Wedding\모청\모청 사진 (그 폴더의 5, 6, 12, 13, 16, 18, 19, 20, 21, 28, 29번)
  */
 
 const CONFIG = {
@@ -30,7 +31,7 @@ const CONFIG = {
   // 사진 교체 시 count를 실제 파일 수에 맞춰 주세요.
   images: {
     gallery: {
-      count: 29,
+      count: 39,
       thumbPath: "images/gallery/thumb",
       displayPath: "images/gallery/display",
       fullPath: "images/gallery/full"
@@ -162,7 +163,7 @@ const CONFIG = {
     javascriptKey: "4677e6d32b86959c8a067d932bce8c9b",
     url: "https://rhinovibe.github.io/",
     // 카톡 썸네일: 오프닝 사진을 정사각형(1:1)으로 미리 자른 그림
-    imageUrl: "https://rhinovibe.github.io/images/og/1.jpg?v=20261114-3",
+    imageUrl: "https://rhinovibe.github.io/images/og/1.jpg?v=20261231-2",
     imageWidth: 800,
     imageHeight: 800,
     buttonTitle: "청첩장 보기"
