@@ -1008,7 +1008,7 @@
   }
 
   /* ═══════════════════════════════════════════
-     Photo Modal (with swipe)
+     Photo Modal (with swipe and pinch zoom)
      ═══════════════════════════════════════════ */
 
   let modalImages = [];
@@ -1043,6 +1043,7 @@
 
   function showModalImage() {
     const img = $('#modalImg');
+    resetModalZoom();
     img.src = modalImages[modalIndex];
     $('#modalCounter').textContent = `${modalIndex + 1} / ${modalImages.length}`;
 
@@ -1065,6 +1066,8 @@
 
     const modal = $('#photoModal');
     modal.addEventListener('click', (e) => {
+      // 확대해서 보는 중이거나 방금 손가락으로 움직였다면 실수로 닫히지 않게 한다.
+      if (zoomScale > 1 || Date.now() - lastModalGestureAt < 400) return;
       if (e.target === modal || e.target.id === 'modalContainer') {
         closePhotoModal();
       }
@@ -1078,19 +1081,139 @@
       if (e.key === 'ArrowRight') modalNavigate(1);
     });
 
-    // Swipe support
+    initModalTouch($('#modalContainer'));
+    window.addEventListener('resize', resetModalZoom);
+  }
+
+  // 사진 확대: 화면 전체 확대는 initZoomLock이 막고, 크게 보기의 사진만 직접 확대한다.
+  const MODAL_MAX_ZOOM = 4;
+  const MODAL_DOUBLE_TAP_ZOOM = 2.5;
+  let zoomScale = 1;
+  let zoomX = 0;
+  let zoomY = 0;
+  let lastModalGestureAt = 0;
+
+  function applyModalZoom(scale, x, y) {
+    const img = $('#modalImg');
     const container = $('#modalContainer');
+    zoomScale = Math.max(1, Math.min(MODAL_MAX_ZOOM, scale));
+    // 사진이 화면 밖으로 완전히 밀려나지 않게 이동 범위를 제한한다.
+    const limitX = Math.max(0, (img.offsetWidth * zoomScale - container.clientWidth) / 2);
+    const limitY = Math.max(0, (img.offsetHeight * zoomScale - container.clientHeight) / 2);
+    zoomX = Math.max(-limitX, Math.min(limitX, x));
+    zoomY = Math.max(-limitY, Math.min(limitY, y));
+    img.style.transform = zoomScale > 1 ? `translate(${zoomX}px, ${zoomY}px) scale(${zoomScale})` : '';
+    $('#photoModal').classList.toggle('is-zoomed', zoomScale > 1);
+  }
+
+  function resetModalZoom() {
+    applyModalZoom(1, 0, 0);
+  }
+
+  function initModalTouch(container) {
+    const img = $('#modalImg');
+    let start = null;        // 현재 손가락 배치에서 제스처를 시작한 순간의 상태
+    let canSwipe = false;    // 한 손가락으로만, 확대 안 된 상태에서 시작했을 때만 사진 넘기기
+    let moved = false;
+    let lastTap = null;
+
+    const readTouches = (touches) => {
+      const rect = container.getBoundingClientRect();
+      const points = [...touches].slice(0, 2);
+      const centerX = points.reduce((sum, t) => sum + t.clientX, 0) / points.length;
+      const centerY = points.reduce((sum, t) => sum + t.clientY, 0) / points.length;
+      return {
+        count: points.length,
+        x: centerX - rect.left - rect.width / 2,
+        y: centerY - rect.top - rect.height / 2,
+        distance: points.length === 2
+          ? Math.hypot(points[0].clientX - points[1].clientX, points[0].clientY - points[1].clientY)
+          : 0
+      };
+    };
+    const beginGesture = (touches) => {
+      start = { ...readTouches(touches), scale: zoomScale, zoomX, zoomY };
+    };
 
     container.addEventListener('touchstart', (e) => {
-      touchStartX = e.changedTouches[0].screenX;
-      touchStartY = e.changedTouches[0].screenY;
+      if (e.touches.length === 1) {
+        moved = false;
+        canSwipe = zoomScale === 1;
+        touchStartX = e.touches[0].screenX;
+        touchStartY = e.touches[0].screenY;
+      } else {
+        canSwipe = false;
+        moved = true;
+        lastTap = null;
+      }
+      beginGesture(e.touches);
     }, { passive: true });
 
-    container.addEventListener('touchend', (e) => {
-      touchEndX = e.changedTouches[0].screenX;
-      touchEndY = e.changedTouches[0].screenY;
-      handleSwipe();
-    }, { passive: true });
+    container.addEventListener('touchmove', (e) => {
+      if (!start) return;
+      if (e.cancelable) e.preventDefault();
+      const now = readTouches(e.touches);
+      if (now.count !== start.count) return;
+      if (Math.hypot(now.x - start.x, now.y - start.y) > 10) moved = true;
+      if (now.count === 1 && zoomScale === 1) return;
+
+      img.classList.add('is-gesturing');
+      const scale = now.count === 2 && start.distance > 0
+        ? Math.max(1, Math.min(MODAL_MAX_ZOOM, start.scale * (now.distance / start.distance)))
+        : start.scale;
+      // 손가락 아래에 있던 사진 부분이 계속 손가락 아래에 있도록 이동값을 맞춘다.
+      const ratio = scale / start.scale;
+      applyModalZoom(
+        scale,
+        now.x - (start.x - start.zoomX) * ratio,
+        now.y - (start.y - start.zoomY) * ratio
+      );
+    }, { passive: false });
+
+    const endGesture = (e) => {
+      if (e.touches.length > 0) {
+        beginGesture(e.touches);
+        return;
+      }
+      img.classList.remove('is-gesturing');
+      const tapPoint = start;
+      start = null;
+      if (moved) lastModalGestureAt = Date.now();
+      if (zoomScale < 1.05) resetModalZoom();
+      if (e.type === 'touchcancel') return;
+
+      if (canSwipe && moved) {
+        touchEndX = e.changedTouches[0].screenX;
+        touchEndY = e.changedTouches[0].screenY;
+        handleSwipe();
+        return;
+      }
+
+      // 두 번 톡톡 두드리면 확대, 다시 두드리면 원래 크기
+      if (moved || !tapPoint || e.target !== img) {
+        lastTap = null;
+        return;
+      }
+      const isDoubleTap = lastTap && Date.now() - lastTap.time < 300
+        && Math.hypot(tapPoint.x - lastTap.x, tapPoint.y - lastTap.y) < 40;
+      if (!isDoubleTap) {
+        lastTap = { time: Date.now(), x: tapPoint.x, y: tapPoint.y };
+        return;
+      }
+      lastTap = null;
+      if (e.cancelable) e.preventDefault();
+      if (zoomScale > 1) {
+        resetModalZoom();
+      } else {
+        applyModalZoom(
+          MODAL_DOUBLE_TAP_ZOOM,
+          tapPoint.x * (1 - MODAL_DOUBLE_TAP_ZOOM),
+          tapPoint.y * (1 - MODAL_DOUBLE_TAP_ZOOM)
+        );
+      }
+    };
+    container.addEventListener('touchend', endGesture, { passive: false });
+    container.addEventListener('touchcancel', endGesture, { passive: true });
   }
 
   function handleSwipe() {

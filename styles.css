@@ -356,7 +356,8 @@ a {
   align-items: center;
   justify-content: center;
   padding: 3.5rem 2.5rem;
-  touch-action: pan-y;
+  overflow: hidden;
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -366,6 +367,17 @@ a {
   max-height: 100%;
   object-fit: contain;
   transition: transform 0.3s ease;
+}
+
+/* 손가락으로 확대·이동하는 동안에는 바로 따라오게 한다. */
+.photo-modal__img.is-gesturing {
+  transition: none;
+}
+
+.photo-modal.is-zoomed .photo-modal__nav,
+.photo-modal.is-zoomed .photo-modal__counter {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .photo-modal__counter {
